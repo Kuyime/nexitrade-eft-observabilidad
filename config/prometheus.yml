@@ -1,0 +1,33 @@
+# ==============================================================================
+# prometheus.yml — Configuración de Scraping de Métricas (NexiTrade SpA)
+# Proyecto: Evaluación Final Transversal (ADY1103 - Monitoreo y Observabilidad)
+# ==============================================================================
+
+# Parámetros globales heredados por todos los jobs salvo sobrescritura específica.
+global:
+  # Frecuencia de recolección (pull) hacia los endpoints /metrics: 15 segundos equilibra
+  # granularidad ante incidentes Fintech con bajo consumo de CPU y disco en t3.small.
+  scrape_interval: 15s
+  # Frecuencia con la que Prometheus evalúa reglas de grabación y condiciones de alerta.
+  evaluation_interval: 15s
+
+# Lista de trabajos (jobs) que definen qué objetivos serán monitoreados por Prometheus.
+scrape_configs:
+
+  # Primer job: automonitoreo de salud y rendimiento del propio servidor Prometheus.
+  - job_name: "prometheus"
+    # Definición estática de objetivos (sin descubrimiento dinámico externo).
+    static_configs:
+      # Endpoint interno de Prometheus accesible en localhost gracias a network_mode: host.
+      - targets: ["localhost:9090"]
+
+  # Segundo job: aplicación/simulador transaccional Fintech (simulador_incidente_eft.py)
+  # que expone señales de infraestructura (FDs, CPU, hilos, DNS) y negocio (órdenes y 5xx).
+  # Las métricas de sistema operativo de la EC2 (RAM/Disco) se recolectan vía CloudWatch Agent.
+  - job_name: "simulador_negocio"
+    # Ruta HTTP explícita donde el exporter del servicio publica las métricas en formato OpenMetrics.
+    metrics_path: /metrics
+    # Definición estática del objetivo local del servicio transaccional.
+    static_configs:
+      # Puerto 8000 del host EC2 donde escucha el servidor HTTP de métricas del simulador.
+      - targets: ["localhost:8000"]

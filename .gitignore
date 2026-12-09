@@ -1,0 +1,14 @@
+﻿# Claves, credenciales y entorno local
+*.pem
+*.key
+.env
+venv-eft/
+__pycache__/
+
+# Logs generados en ejecución
+*.log
+sre_transactions.log
+
+# Temporales de sistema
+.DS_Store
+Thumbs.db

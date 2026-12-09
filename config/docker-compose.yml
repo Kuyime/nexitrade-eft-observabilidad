@@ -1,0 +1,59 @@
+# ==============================================================================
+# docker-compose.yml — Stack de Observabilidad Open Source (NexiTrade SpA)
+# Proyecto: Evaluación Final Transversal (ADY1103 - Monitoreo y Observabilidad)
+# ==============================================================================
+
+# Define los contenedores que gestionará Docker Compose.
+services:
+
+  # Recolecta y almacena series de tiempo (TSDB) vía pull HTTP.
+  prometheus:
+    # Imagen oficial fijada en v2.45.0 para asegurar reproducibilidad.
+    image: prom/prometheus:v2.45.0
+    # Nombre fijo del contenedor para diagnóstico y logs.
+    container_name: prometheus
+    # Usa la red directa del host EC2: permite leer localhost:8000 (simulador)
+    # y exponer el puerto 9090 sin mapeo NAT ("ports").
+    network_mode: host
+    # Argumentos de arranque del binario de Prometheus.
+    command:
+      # Ruta interna del archivo de configuración de jobs.
+      - --config.file=/etc/prometheus/prometheus.yml
+      # Directorio interno donde la TSDB guarda los datos.
+      - --storage.tsdb.path=/prometheus
+      # Retención: elimina métricas con más de 15 días para controlar disco.
+      - --storage.tsdb.retention.time=15d
+    # Montajes de archivos y volúmenes persistentes.
+    volumes:
+      # Monta prometheus.yml desde el host en modo solo lectura (:ro).
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      # Persiste la base de datos de métricas entre reinicios.
+      - prometheus_data:/prometheus
+    # Reinicia automáticamente ante fallos o reinicios de la EC2.
+    restart: unless-stopped
+
+  # Interfaz unificada de dashboards técnicos, ejecutivos y alertas visuales.
+  grafana:
+    # Imagen oficial fijada en versión 10.0.3 con soporte Prometheus y CloudWatch.
+    image: grafana/grafana:10.0.3
+    # Nombre fijo del contenedor.
+    container_name: grafana
+    # Comparte la red del host EC2: consulta Prometheus en localhost:9090,
+    # hereda credenciales del IAM Role (IMDS) y expone la web en el puerto 3000.
+    network_mode: host
+    # Inicia Prometheus antes que Grafana.
+    depends_on:
+      - prometheus
+    # Montajes persistentes para el estado de Grafana.
+    volumes:
+      # Conserva dashboards, data sources, alertas y usuarios entre reinicios.
+      - grafana_data:/var/lib/grafana
+    # Reinicia automáticamente tras reinicios del servidor.
+    restart: unless-stopped
+
+# Volúmenes administrados por Docker para persistencia en disco EBS.
+volumes:
+  # Volumen persistente de la TSDB de Prometheus.
+  prometheus_data:
+  # Volumen persistente de configuración y dashboards de Grafana.
+  grafana_data:
